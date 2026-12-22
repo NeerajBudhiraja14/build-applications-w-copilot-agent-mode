@@ -28,22 +28,26 @@ OctoFit Tracker is a three-tier application for a school fitness program. The st
 
 ## Implementation decisions
 
-Record your plan here before editing code.
-
-- Presentation tier decision:
-- Logic tier decision:
-- Data tier decision:
-- Activity tracking approach:
-- Team management approach:
-- Leaderboard approach:
-- Workout suggestions approach:
+- **Presentation tier:** Keep navigation in `App` and each capability in its feature component. Fetch through the shared API client, and give every page accessible loading, empty, success, and error states. Keep API/business rules out of React and do not add authentication.
+- **Logic tier:** Keep `/api` routes as thin request/response adapters and implement behavior in the existing service module. Validate inputs and database references in services, returning deliberate 4xx errors that the existing error middleware can report.
+- **Data tier:** Add required fields and appropriate schema constraints to the Mongoose models; default team members to an empty array. Preserve the seed script's non-destructive upsert approach and its reconciliation of a demo user's previous team membership.
+- **Activity tracking:** Accept only a valid activity type, positive minutes, and well-formed IDs that resolve to an existing user and team. Store those references, compute points at one point per minute (matching the demo fixtures), and set `occurredAt` when the activity is created. Invalid or missing references must not create an activity or become a 500 cast error.
+- **Team management:** List and create teams with their submitted names, mascots, and member IDs. Require a name, keep the members array initialized when omitted, and return created/listed team data through the API contract.
+- **Leaderboard:** Sum activity points per team, sort by total points descending, and return `teamName`, `totalPoints`, and sequential 1-based ranks.
+- **Workout suggestions:** Find the user by email and use their most recent activity to choose a matching workout focus when possible, falling back to their fitness goal. Include a short reason for the first suggestion; return a deliberate 4xx when the email has no matching user.
 
 ## Test plan
 
-Record the commands you run and what each failure means.
+- **Data tier:** `npm run test:data --prefix octofit-tracker/backend` checks required model fields/defaults and that seeding is representative, idempotent, and preserves unrelated data. A failure points to schema or seed behavior.
+- **API:** `npm run test:api --prefix octofit-tracker/backend` checks activity/team validation and persistence, leaderboard aggregation/ranking, and user-specific workout suggestions. A failure points to service behavior, response shape, or status handling.
+- **Frontend:** `npm test --prefix octofit-tracker/frontend` checks rendered API data and accessible loading, empty, and error states on each capability page. A failure points to request wiring or presentation behavior.
+- **Backend build:** `npm run build --prefix octofit-tracker/backend` checks backend TypeScript types; a failure points to compile-time errors in the backend.
+- **Frontend build:** `npm run build --prefix octofit-tracker/frontend` checks frontend TypeScript and the Vite production build; a failure points to compile-time or bundling errors.
 
-- Data-tier command: `npm run test:data --prefix octofit-tracker/backend`
-- API command: `npm run test:api --prefix octofit-tracker/backend`
-- Frontend command: `npm test --prefix octofit-tracker/frontend`
-- Backend build command: `npm run build --prefix octofit-tracker/backend`
-- Frontend build command: `npm run build --prefix octofit-tracker/frontend`
+### Baseline (2026-12-22)
+
+Installed dependencies with `npm ci --prefix octofit-tracker/backend` and `npm ci --prefix octofit-tracker/frontend`, then ran `npm test --prefix octofit-tracker/backend` and `npm test --prefix octofit-tracker/frontend`.
+
+- Backend: **8 failed, 1 passed (9 total)**. Four API tests fail: invalid activity/team input currently returns `501`, the leaderboard is empty, and suggestions do not match user activity. Four data tests fail because model fields are not required; the seed preservation/idempotency test passes.
+- Frontend: **15 failed (15 total)**. The capability pages do not yet render API data or the required accessible loading, empty, and error states.
+- The focused data/API commands and both build commands above remain the implementation verification steps; they were not run for this initial baseline.
